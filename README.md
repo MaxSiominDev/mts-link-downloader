@@ -37,15 +37,22 @@ pipx install git+https://github.com/MaxSiominDev/mts-link-downloader
 mtsdump https://my.mts-link.ru/j/Org/11111111111/record-new/22222222222
 ```
 
-Only the last number of the link matters. A bare session id works when the organization sits on `my.mts-link.ru`,
-otherwise pass the whole link, the host is taken from it. Several recordings in one command are fine:
+Only the number after `/record-new/` matters, it is the event session id. A bare session id works when the organization
+sits on `my.mts-link.ru`, otherwise pass the whole link, the host is taken from it. Several recordings in one command
+are fine:
 
 ```sh
 mtsdump -o ~/Downloads 22222222222 33333333333
 ```
 
+A permanent room keeps every recording under one event session, so its links carry the record file id as well:
+
+```sh
+mtsdump https://my.mts-link.ru/140690699/24487677690/record-new/23903476294/record-file/2218011805
+```
+
 The name is `<date> <name>.mp3`, taken from the meeting title. `--name` takes `{date}`, `{name}` and `{id}`. An existing
-file is neither overwritten nor rebuilt.
+file is neither overwritten nor rebuilt. `{id}` is the record file id when the link has one, the session id otherwise.
 
 A call recording saved as a video in VK Messenger is downloaded the same way, by its `vkvideo.ru` link:
 
@@ -179,7 +186,7 @@ listed separately, and with `--split-speakers` no track is written for them.
 
 - macOS only
 - Cookies are read from Chrome. With any other browser, copy the header and use `--cookie`.
-- Only `/record-new/` links are parsed, older recording URLs are not. VK is reached only through
+- Only `/record-new/` links are parsed, with or without a `/record-file/<id>` suffix, older recording URLs are not. VK is reached only through
   `vkvideo.ru/video<owner>_<id>` links, other VK URL forms are not parsed.
 - VK recordings come out as audio only, one rendition, no `--verify` report, and `--video` is not supported for them.
 - A recording that was cut in the MTS Link editor is assembled whole: the cut parts come back and the timing stops
