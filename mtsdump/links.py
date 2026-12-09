@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 
 DEFAULT_HOST = "my.mts-link.ru"
 BARE_SESSION_ID = re.compile(r"\d+", re.ASCII)
-SESSION_ID_IN_PATH = re.compile(r"/record-new/(\d+)/?$", re.ASCII)
+RECORD_NEW_IN_PATH = re.compile(r"/record-new/(\d+)(?:/record-file/(\d+))?/?$", re.ASCII)
 VK_HOST = "vkvideo.ru"
 VK_VIDEO_IN_PATH = re.compile(r"/video(\d+)_(\d+)/?$", re.ASCII)
 
@@ -13,6 +13,12 @@ VK_VIDEO_IN_PATH = re.compile(r"/video(\d+)_(\d+)/?$", re.ASCII)
 class RecordRef:
     host: str
     session_id: str
+    record_file_id: str | None = None
+
+    @property
+    def recording_id(self) -> str:
+        # A permanent room keeps every recording under one event session, the record file tells them apart
+        return self.record_file_id or self.session_id
 
 
 @dataclass(frozen=True)
@@ -32,10 +38,10 @@ def parse_record_ref(value: str) -> RecordRef:
     if BARE_SESSION_ID.fullmatch(value):
         return RecordRef(DEFAULT_HOST, value)
     url = urlparse(value if "://" in value else f"https://{value}")
-    match = SESSION_ID_IN_PATH.search(url.path)
+    match = RECORD_NEW_IN_PATH.search(url.path)
     if not url.hostname or not match:
         raise ValueError(f"not a record-new link or a session id: {value!r}")
-    return RecordRef(url.hostname, match.group(1))
+    return RecordRef(url.hostname, match.group(1), match.group(2))
 
 
 def parse_vk_video_ref(value: str) -> VkVideoRef:

@@ -21,20 +21,33 @@ def check_template(template: str) -> None:
         raise ValueError(f"--name {template!r}: only {{date}}, {{name}} and {{id}} are supported") from error
 
 
-def filename(template: str, record: Record, speaker_label: str | None = None, extension: str = EXTENSION) -> str:
-    return filename_for(template, str(record.session_id), record.name, record.started_at, speaker_label, extension)
+def filename(
+    template: str,
+    record: Record,
+    speaker_label: str | None = None,
+    extension: str = EXTENSION,
+    recording_id: str | None = None,
+) -> str:
+    return filename_for(
+        template,
+        recording_id or str(record.session_id),
+        record.name,
+        record.started_at,
+        speaker_label,
+        extension,
+    )
 
 
 def filename_for(
     template: str,
-    session_id: str,
+    recording_id: str,
     name: str,
     started_at: float,
     speaker_label: str | None = None,
     extension: str = EXTENSION,
 ) -> str:
     title, date = _title_and_date(name, started_at)
-    stem = _clean(template.format(date=date, name=title, id=session_id)) or str(session_id)
+    stem = _clean(template.format(date=date, name=title, id=recording_id)) or recording_id
     suffix = f" - {_clean(speaker_label)}" if speaker_label else ""
     return _fit(stem, suffix, extension)
 

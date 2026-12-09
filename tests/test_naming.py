@@ -38,6 +38,10 @@ class FilenameTest(unittest.TestCase):
     def test_template_placeholders(self):
         self.assertEqual(naming.filename("{id} {name}", record("Seminar" + DATE_SUFFIX)), "7 Seminar.mp3")
 
+    def test_recording_id_overrides_the_session_id(self):
+        name = naming.filename("{id} {name}", record("Seminar" + DATE_SUFFIX), recording_id="8")
+        self.assertEqual(name, "8 Seminar.mp3")
+
     def test_speaker_label_follows_the_name(self):
         name = naming.filename(naming.DEFAULT_TEMPLATE, record("Seminar" + DATE_SUFFIX), "Ivan/Petrov")
         self.assertEqual(name, DATE_PREFIX + "Seminar - Ivan-Petrov.mp3")

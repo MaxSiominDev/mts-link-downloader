@@ -7,6 +7,9 @@ from mtsdump.links import RecordRef
 REF = RecordRef("my.mts-link.ru", "5")
 PUBLIC = "https://my.mts-link.ru/api/eventsessions/5/record"
 GATEWAY = "https://gw.mts-link.ru/api/eventsessions/5/record"
+FILE_REF = RecordRef("my.mts-link.ru", "5", "6")
+PUBLIC_FILE = "https://my.mts-link.ru/api/event-sessions/5/record-files/6/flow"
+GATEWAY_FILE = "https://gw.mts-link.ru/api/event-sessions/5/record-files/6/flow"
 
 
 class FetchRecordTest(unittest.TestCase):
@@ -41,6 +44,23 @@ class FetchRecordTest(unittest.TestCase):
     def test_answer_that_is_not_json(self, get):
         with self.assertRaises(api.ApiError):
             api.fetch_record(REF, lambda host: None)
+
+    @patch("mtsdump.api.net.get", return_value=b'{"id": 6}')
+    def test_record_file_reads_the_flow_endpoint(self, get):
+        cookie_for = Mock()
+        self.assertEqual(api.fetch_record(FILE_REF, cookie_for), {"id": 6})
+        get.assert_called_once_with(PUBLIC_FILE, headers=None)
+        cookie_for.assert_not_called()
+
+    @patch("mtsdump.api.net.get", side_effect=[net.HttpStatusError(PUBLIC_FILE, 403), b'{"id": 6}'])
+    def test_private_record_file_goes_through_the_gateway_with_cookies(self, get):
+        self.assertEqual(api.fetch_record(FILE_REF, lambda host: f"access=for-{host}"), {"id": 6})
+        get.assert_called_with(GATEWAY_FILE, headers={"Cookie": "access=for-gw.mts-link.ru"})
+
+    @patch("mtsdump.api.net.get", side_effect=[net.HttpStatusError(PUBLIC_FILE, 404)])
+    def test_missing_record_file(self, get):
+        with self.assertRaisesRegex(api.ApiError, "record file 6 of session 5 not found"):
+            api.fetch_record(FILE_REF, lambda host: None)
 
 
 class CookieHostTest(unittest.TestCase):

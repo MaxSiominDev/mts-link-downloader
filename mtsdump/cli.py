@@ -67,11 +67,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for ref in refs:
             process = _process_vk if isinstance(ref, VkVideoRef) else _process
+            recording_id = ref.recording_id if isinstance(ref, RecordRef) else ref.session_id
             try:
                 process(ref, args, cookie_for, console)
             except RECORD_ERRORS as error:
                 console.end_progress()
-                log.error("record %s: %s", ref.session_id, _describe(error))
+                log.error("record %s: %s", recording_id, _describe(error))
                 failures += 1
     except KeyboardInterrupt:
         console.end_progress()
@@ -132,12 +133,15 @@ def _process_vk(ref: VkVideoRef, args: argparse.Namespace, cookie_for: api.Cooki
 
 def _process(ref: RecordRef, args: argparse.Namespace, cookie_for: api.CookieSource, console: Console) -> None:
     record = parse_record(api.fetch_record(ref, cookie_for))
-    log.info("%s: %s", record.session_id, record.name)
+    log.info("%s: %s", ref.recording_id, record.name)
     output_dir = os.path.expanduser(args.output)
-    main_path = os.path.join(output_dir, naming.filename(args.name, record))
+    main_path = os.path.join(output_dir, naming.filename(args.name, record, recording_id=ref.recording_id))
     video_path = ""
     if args.video:
-        video_path = os.path.join(output_dir, naming.filename(args.name, record, extension=naming.VIDEO_EXTENSION))
+        video_path = os.path.join(
+            output_dir,
+            naming.filename(args.name, record, extension=naming.VIDEO_EXTENSION, recording_id=ref.recording_id),
+        )
     if (
         os.path.exists(main_path)
         and not (args.list or args.split_speakers)
@@ -159,7 +163,7 @@ def _process(ref: RecordRef, args: argparse.Namespace, cookie_for: api.CookieSou
     elif not audio and not args.video:
         raise download.DownloadError("no stream has audio")
     else:
-        _build(record, audio, main_path, video_path, output_dir, args, console)
+        _build(record, audio, main_path, video_path, output_dir, ref.recording_id, args, console)
 
 
 def _build(
@@ -168,17 +172,18 @@ def _build(
     main_path: str,
     video_path: str,
     output_dir: str,
+    recording_id: str,
     args: argparse.Namespace,
     console: Console,
 ) -> None:
-    speaker_tracks = _speaker_tracks(args.name, record, audio, output_dir) if args.split_speakers else []
+    speaker_tracks = _speaker_tracks(args.name, record, audio, output_dir, recording_id) if args.split_speakers else []
     missing_tracks = [track for track in speaker_tracks if not os.path.exists(track.path)]
     main_missing = not os.path.exists(main_path)
     video_missing = bool(video_path) and not os.path.exists(video_path)
     if not main_missing and not missing_tracks and not video_missing:
         log.info("the mix, the video and every speaker track are already saved")
         return
-    work_dir = os.path.join(output_dir, f"{record.session_id}.parts")
+    work_dir = os.path.join(output_dir, f"{recording_id}.parts")
     os.makedirs(work_dir, exist_ok=True)
     files = []
     saved = []
@@ -265,10 +270,14 @@ def _video(
     )
 
 
-def _speaker_tracks(template: str, record: Record, audio: list[download.Source], output_dir: str) -> list[SpeakerTrack]:
+def _speaker_tracks(
+    template: str, record: Record, audio: list[download.Source], output_dir: str, recording_id: str
+) -> list[SpeakerTrack]:
     labels = naming.speaker_labels({source.stream.speaker for source in audio})
     return [
-        SpeakerTrack(speaker, label, os.path.join(output_dir, naming.filename(template, record, label)))
+        SpeakerTrack(
+            speaker, label, os.path.join(output_dir, naming.filename(template, record, label, recording_id=recording_id))
+        )
         for speaker, label in sorted(labels.items(), key=lambda item: item[1])
     ]
 

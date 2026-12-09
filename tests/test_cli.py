@@ -15,6 +15,7 @@ from tests.support import read, write
 
 SESSION = "22222222222"
 OTHER_SESSION = "33333333333"
+RECORD_FILE = "https://my.mts-link.ru/140690699/24487677690/record-new/22222222222/record-file/44444444444"
 MAIN_FILE = "2026-09-10 08-59-15 Seminar.mp3"
 VIDEO_FILE = "2026-09-10 08-59-15 Seminar.mp4"
 SPEAKER_FILE = "2026-09-10 08-59-15 Seminar - Lecturer.mp3"
@@ -129,6 +130,14 @@ class ProcessTest(unittest.TestCase):
         self.run_cli(SESSION, "--keep")
         self.assertTrue(os.path.exists(self.output_path(f"{SESSION}.parts/101.m4a")))
 
+    def test_record_file_link_uses_the_file_id_for_the_name_and_the_work_folder(self):
+        with self.assertLogs("mtsdump", "INFO") as logs:
+            self.assertEqual(self.run_cli(RECORD_FILE, "--keep", "--split-speakers", "--name", "{id} {name}"), 0)
+        self.assertIn("44444444444: Seminar 2026-09-10 08:59:15", "\n".join(logs.output))
+        self.assertTrue(os.path.exists(self.output_path("44444444444 Seminar.mp3")))
+        self.assertTrue(os.path.exists(self.output_path("44444444444 Seminar - Lecturer.mp3")))
+        self.assertTrue(os.path.exists(self.output_path("44444444444.parts/101.m4a")))
+
     def test_existing_file_is_not_rebuilt(self):
         write(self.output_path(MAIN_FILE), b"old")
         self.assertEqual(self.run_cli(SESSION), 0)
@@ -201,6 +210,10 @@ class VideoProcessTest(unittest.TestCase):
         self.assertEqual(self.run_cli(SESSION, "--video"), 0)
         self.assertEqual(read(self.output_path(MAIN_FILE)), b"mp3")
         self.assertEqual(read(self.output_path(VIDEO_FILE)), b"video")
+
+    def test_record_file_link_names_the_video_by_the_file_id(self):
+        self.assertEqual(self.run_cli(RECORD_FILE, "--video", "--name", "{id} {name}"), 0)
+        self.assertEqual(read(self.output_path("44444444444 Seminar.mp4")), b"video")
 
     def test_an_existing_mp3_is_kept_and_only_the_video_is_built(self):
         write(self.output_path(MAIN_FILE), b"old")

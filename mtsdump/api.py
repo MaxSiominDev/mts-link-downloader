@@ -20,12 +20,12 @@ class ApiError(Exception):
 
 def fetch_record(ref: RecordRef, cookie_for: CookieSource) -> dict:
     """Reads record metadata, falling back to the cookie-authenticated gateway for a private record."""
-    path = f"/api/eventsessions/{ref.session_id}/record"
+    path = _record_path(ref)
     try:
         return _get_json(f"https://{ref.host}{path}")
     except net.HttpStatusError as error:
         if error.status == 404:
-            raise ApiError(f"record {ref.session_id} not found") from error
+            raise ApiError(f"{_record_label(ref)} not found") from error
         if error.status not in AUTH_STATUSES:
             raise
     gateway = _gateway_host(ref.host)
@@ -43,6 +43,18 @@ def fetch_record(ref: RecordRef, cookie_for: CookieSource) -> dict:
                 f"{gateway} rejected the cookies, log in to MTS Link in the browser again or copy a fresh cookie"
             ) from error
         raise
+
+
+def _record_path(ref: RecordRef) -> str:
+    if ref.record_file_id is not None:
+        return f"/api/event-sessions/{ref.session_id}/record-files/{ref.record_file_id}/flow"
+    return f"/api/eventsessions/{ref.session_id}/record"
+
+
+def _record_label(ref: RecordRef) -> str:
+    if ref.record_file_id is not None:
+        return f"record file {ref.record_file_id} of session {ref.session_id}"
+    return f"record {ref.session_id}"
 
 
 def _gateway_host(host: str) -> str:

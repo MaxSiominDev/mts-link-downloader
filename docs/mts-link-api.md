@@ -9,9 +9,26 @@ and nothing is documented by MTS Link, so any of it can change without warning.
 https://my.mts-link.ru/j/<organization>/<eventId>/record-new/<eventSessionId>
 ```
 
-Only the last number is needed, and it is the event session id. The middle number is the event, and it is not used for
-anything. The host matters, since an organization can sit on its own subdomain, so it is taken from the link instead of
-being hardcoded.
+The last number is the event session id. The middle number is the event, and it is not used for anything. The host
+matters, since an organization can sit on its own subdomain, so it is taken from the link instead of being hardcoded.
+
+## Record files
+
+A permanent room records many meetings under one event session, so the session id alone cannot say which one is meant.
+The player links a single recording as
+
+```
+https://my.mts-link.ru/<organization>/<eventId>/record-new/<eventSessionId>/record-file/<recordFileId>
+```
+
+and reads it from
+
+```
+GET https://<host>/api/event-sessions/<eventSessionId>/record-files/<recordFileId>/flow
+```
+
+The response has the same shape as `/record`, `eventSession.id` and `eventLogs` included, so the streams are read the same
+way.
 
 ## Metadata
 
@@ -34,8 +51,9 @@ A missing recording answers 404.
 
 ```jsonc
 {
-  // "id" is the record, "eventSession.id" is the number in the link
+  // "id" is the record or, in a record file flow, the record file id
   "id": <recordId>,
+  // "eventSession.id" is the session id from the link either way
   "eventSession": { "id": <eventSessionId> },
   "name": "Team weekly 2026-09-24 13:59:13",
   "duration": 10562.0,                // seconds from the start to the stop of the session
@@ -46,7 +64,8 @@ A missing recording answers 404.
 ```
 
 The two ids are the trap: `id` is the record and `eventSession.id` is what the link, the player and the user call the
-recording. Logging the wrong one produces numbers nobody can match to anything.
+session. Logging the wrong one produces numbers nobody can match to anything. In a record file flow `id` is the record
+file id instead, and that is the number at the end of a permanent room link.
 
 The title very often ends with the start timestamp as `YYYY-MM-DD HH:MM:SS`, which is why the file naming moves that to
 the front instead of duplicating the date.
